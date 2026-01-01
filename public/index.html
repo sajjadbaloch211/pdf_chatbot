@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sajjad AI</title>
+
+<style>
+body{
+  margin:0;
+  background:#0f0f0f;
+  color:#fff;
+  font-family:Arial;
+  display:flex;
+  height:100vh;
+}
+.sidebar{
+  width:240px;
+  background:#111;
+  padding:15px;
+}
+.sidebar h2{margin:0 0 15px}
+.sidebar button{
+  width:100%;
+  padding:10px;
+  margin-bottom:10px;
+  border:none;
+  border-radius:8px;
+  background:#1f2937;
+  color:#fff;
+  cursor:pointer;
+}
+.chat-area{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+}
+.chat{
+  flex:1;
+  padding:20px;
+  overflow-y:auto;
+}
+.msg{
+  max-width:70%;
+  padding:12px;
+  border-radius:12px;
+  margin-bottom:10px;
+}
+.user{
+  background:#22c55e;
+  color:#000;
+  margin-left:auto;
+}
+.bot{
+  background:#1f2937;
+}
+.input-area{
+  display:flex;
+  padding:10px;
+  gap:8px;
+}
+input[type=text]{
+  flex:1;
+  padding:12px;
+  border-radius:10px;
+  border:none;
+}
+button.send{background:#22c55e}
+button.mic{background:#3b82f6}
+button.stop{background:#ef4444}
+button{
+  border:none;
+  padding:12px;
+  border-radius:10px;
+  cursor:pointer;
+  color:#fff;
+}
+img.chat-img{
+  max-width:200px;
+  border-radius:10px;
+}
+.file-box{
+  font-size:14px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+  <h2>🤖 Sajjad AI</h2>
+  <button onclick="newChat()">+ New Chat</button>
+  <button onclick="document.getElementById('img').click()">📷 Upload Image</button>
+  <button onclick="document.getElementById('pdf').click()">📄 Upload PDF</button>
+
+  <input id="img" type="file" accept="image/*" hidden>
+  <input id="pdf" type="file" accept="application/pdf" hidden>
+</div>
+
+<div class="chat-area">
+  <div class="chat" id="chat">
+    <div class="msg bot">Hello! How can I assist you today?</div>
+  </div>
+
+  <div class="input-area">
+    <input id="input" type="text" placeholder="Type or speak...">
+    <button class="send" onclick="send()">Send</button>
+    <button class="mic" onclick="startMic()">🎤</button>
+    <button class="stop" onclick="stopSpeaking()">⏹</button>
+  </div>
+</div>
+
+<script>
+const chat=document.getElementById("chat");
+const input=document.getElementById("input");
+
+function add(text,cls){
+  const d=document.createElement("div");
+  d.className="msg "+cls;
+  d.innerText=text;
+  chat.appendChild(d);
+  chat.scrollTop=chat.scrollHeight;
+}
+
+async function send(){
+  if(!input.value) return;
+  add(input.value,"user");
+  const msg=input.value;
+  input.value="";
+  const bot=document.createElement("div");
+  bot.className="msg bot";
+  bot.innerText="Typing...";
+  chat.appendChild(bot);
+
+  try{
+    const r=await fetch("/api/chat",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({message:msg})
+    });
+    const d=await r.json();
+    bot.innerText=d.reply;
+    speak(d.reply);
+  }catch{
+    bot.innerText="❌ Backend error";
+  }
+}
+
+let recog;
+function startMic(){
+  recog=new webkitSpeechRecognition();
+  recog.lang="en-US";
+  recog.onresult=e=>input.value=e.results[0][0].transcript;
+  recog.start();
+}
+
+function speak(text){
+  const s=new SpeechSynthesisUtterance(text);
+  speechSynthesis.speak(s);
+}
+function stopSpeaking(){
+  speechSynthesis.cancel();
+}
+
+/* IMAGE */
+document.getElementById("img").onchange=e=>{
+  const file=e.target.files[0];
+  const r=new FileReader();
+  r.onload=()=>{
+    const d=document.createElement("div");
+    d.className="msg user";
+    d.innerHTML=`<img src="${r.result}" class="chat-img">`;
+    chat.appendChild(d);
+    chat.scrollTop=chat.scrollHeight;
+  }
+  r.readAsDataURL(file);
+}
+
+/* PDF */
+document.getElementById("pdf").onchange=e=>{
+  const file=e.target.files[0];
+  const d=document.createElement("div");
+  d.className="msg user file-box";
+  d.innerHTML=`📄 <b>${file.name}</b><br><small>PDF uploaded</small>`;
+  chat.appendChild(d);
+
+  const b=document.createElement("div");
+  b.className="msg bot";
+  b.innerText="PDF received. Ask questions related to this file.";
+  chat.appendChild(b);
+
+  chat.scrollTop=chat.scrollHeight;
+}
+
+function newChat(){
+  chat.innerHTML='<div class="msg bot">New chat started</div>';
+}
+</script>
+
+</body>
+</html>
